@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin panel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:var(--tg-theme-bg-color,#ffffff);
+    --fg:var(--tg-theme-text-color,#17181a);
+    --hint:var(--tg-theme-hint-color,#7d8590);
+    --accent:var(--tg-theme-button-color,#2481cc);
+    --accent-fg:var(--tg-theme-button-text-color,#ffffff);
+    --sec:var(--tg-theme-secondary-bg-color,#f2f3f5);
+    --danger:var(--tg-theme-destructive-text-color,#d6382f);
+    --ok:#2e9b57;
+    --line:color-mix(in srgb,var(--hint) 26%,transparent);
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 var(--font)}
+  main{padding:16px 16px calc(84px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+  h1{font-size:22px;line-height:1.2;margin:4px 0 14px;font-weight:650;letter-spacing:-.01em}
+  h2{font-size:16px;margin:26px 0 6px;font-weight:650}
+  .hint{color:var(--hint);font-size:13px}
+  button,input,textarea{font:inherit;color:inherit}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ro'yxat qatorlari */
+  .row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .grow{flex:1;min-width:0}
+  .t{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .s{color:var(--hint);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .s.wrap{white-space:normal;line-height:1.6}
+  .num{font-variant-numeric:tabular-nums;font-weight:600}
+  .stack{display:block}.stack .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+
+  /* tugmalar */
+  .btn{border:0;border-radius:10px;padding:8px 14px;background:var(--sec);cursor:pointer;font-weight:550}
+  .btn.primary{background:var(--accent);color:var(--accent-fg)}
+  .btn.danger{color:var(--danger)}
+  .btn.link{background:none;padding:6px 0;color:var(--accent)}
+  .btn[disabled]{opacity:.5}
+  input[type=text],input[type=search],textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+  textarea{min-height:110px;resize:vertical}
+  .inline{display:flex;gap:8px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0}
+  .seg label{padding:7px 12px;cursor:pointer}
+  .seg input{position:absolute;opacity:0}
+  .seg input:checked+span{font-weight:650;color:var(--accent)}
+  .switch{position:relative;width:46px;height:28px;border-radius:14px;border:0;background:var(--line);cursor:pointer;flex:none}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+  .switch[aria-checked=true]{background:var(--ok)}
+  .switch[aria-checked=true]::after{transform:translateX(18px)}
+  .tag{font-size:12px;padding:2px 8px;border-radius:20px;background:var(--sec);color:var(--hint)}
+  .tag.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+  .tag.bad{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+
+  /* statistika */
+  .total{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .total b{font-size:40px;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:132px;margin:18px 0 4px}
+  .bar{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px}
+  .bar i{display:block;width:100%;min-height:3px;border-radius:5px 5px 2px 2px;background:var(--accent)}
+  .bar.today i{background:var(--accent)}.bar:not(.today) i{opacity:.45}
+  .bar span{font-size:11px;color:var(--hint)}.bar em{font-style:normal;font-size:12px;font-weight:600}
+
+  /* pastki tab-panel */
+  nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:none;padding:14px 2px 13px;color:var(--hint);font-size:12.5px;font-weight:550;position:relative;cursor:pointer}
+  nav button[aria-current=page]{color:var(--accent)}
+  nav button[aria-current=page]::before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--accent)}
+
+  .toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:10px;font-size:14px;max-width:88%;z-index:9}
+  .empty{padding:28px 0;color:var(--hint);text-align:center}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="view" aria-live="polite"></main>
+<nav id="tabs" aria-label="Bo'limlar">
+  <button data-tab="stats">Statistika</button>
+  <button data-tab="users">Odamlar</button>
+  <button data-tab="channels">Kanallar</button>
+  <button data-tab="battles">Battle</button>
+  <button data-tab="more">Boshqa</button>
+</nav>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const $ = (s, r = document) => r.querySelector(s);
+const view = $('#view');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date = ts => ts ? new Date(ts * 1000).toLocaleDateString('ru-RU') : '—';
+const nf = n => Number(n || 0).toLocaleString('ru-RU');
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch('/api' + path, {
+    method,
+    headers: {'Authorization': 'tma ' + (tg ? tg.initData : ''), 'Content-Type': 'application/json'},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Xato ' + r.status));
+  return j;
+}
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.remove(), 2400);
+}
+function confirmBox(msg) {
+  return new Promise(res => tg && tg.showConfirm ? tg.showConfirm(msg, res) : res(window.confirm(msg)));
+}
+async function run(fn, okMsg) {
+  try { await fn(); if (okMsg) toast(okMsg); if (tg) tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('success'); }
+  catch (e) { toast(e.message); if (tg) tg.HapticFeedback && tg.HapticFeedback.notificationOccurred('error'); }
+}
+
+const S = {tab: 'stats', users: {page: 0, q: '', items: [], total: 0}, emojiQ: ''};
+const KIND = {nft: 'NFT battle', ovoz: 'Ovoz battle', jang: 'Ovoz Jang', random: 'Random konkurs'};
+
+/* ---------------------------------------------------------- Statistika */
+async function viewStats() {
+  const s = await api('/stats');
+  const max = Math.max(1, ...s.daily.map(d => d.count));
+  const bars = s.daily.map((d, i) => `<div class="bar ${i === 6 ? 'today' : ''}">
+      <em>${d.count}</em><i style="height:${Math.round(d.count / max * 78)}%"></i><span>${esc(d.day)}</span></div>`).join('');
+  const kinds = Object.values(s.kinds).map(k => `<div class="row"><div class="grow">${esc(k.name)}</div>
+      <div class="num">${k.total}</div><div class="s" style="width:74px;text-align:right">faol: ${k.active}</div></div>`).join('');
+  const line = (a, b, sub = '') => `<div class="row"><div class="grow">${a}${sub ? `<div class="s">${sub}</div>` : ''}</div><div class="num">${b}</div></div>`;
+  view.innerHTML = `<h1>Statistika</h1>
+    <div class="total"><b>${nf(s.users)}</b><span>foydalanuvchi</span></div>
+    <div class="hint">bugun +${s.today} · 7 kunda +${s.week}</div>
+    <div class="bars" role="img" aria-label="Oxirgi 7 kunda yangi foydalanuvchilar">${bars}</div>
+    <div class="hint">Oxirgi 7 kunda qo'shilganlar</div>
+    <h2>Umumiy</h2>
+    ${line('Bloklangan', s.banned)}${line('Adminlar', s.admins)}
+    ${line('Majburiy kanallar', s.force_sub)}
+    ${line('Zayafka kanallar', s.force_request, `kutayotgan so'rovlar: ${s.pending_requests}`)}
+    ${line('Foydalanuvchi kanallari', s.owner_channels)}
+    ${line('Ishtirokchilar', nf(s.participants))}${line('Ovozlar', nf(s.votes))}
+    <h2>Battle va konkurslar</h2>${kinds}`;
+}
+
+/* -------------------------------------------------------- Foydalanuvchilar */
+function usersHtml() {
+  const u = S.users;
+  const rows = u.items.map(x => `<div class="row">
+      <div class="grow"><div class="t">${esc(x.name || '—')} ${x.banned ? '<span class="tag bad">blok</span>' : ''}</div>
+      <div class="s">${x.username ? '@' + esc(x.username) + ' · ' : ''}${x.id} · ${date(x.joined_at)}${x.ref_count ? ' · ref ' + x.ref_count : ''}</div></div>
+      <button class="btn ${x.banned ? '' : 'danger'}" data-act="ban" data-id="${x.id}" data-v="${x.banned ? 0 : 1}">${x.banned ? 'Ochish' : 'Bloklash'}</button></div>`).join('');
+  return rows || '<div class="empty">Hech kim topilmadi</div>';
+}
+async function loadUsers(reset) {
+  const u = S.users;
+  if (reset) { u.page = 0; u.items = []; }
+  const r = await api(`/users?page=${u.page}&q=${encodeURIComponent(u.q)}`);
+  u.total = r.total; u.items = u.items.concat(r.items);
+  $('#ulist').innerHTML = usersHtml();
+  $('#ucount').textContent = `${nf(u.items.length)} / ${nf(u.total)}`;
+  $('#more').hidden = u.items.length >= u.total;
+}
+async function viewUsers() {
+  view.innerHTML = `<h1>Foydalanuvchilar</h1>
+    <input type="search" id="q" placeholder="Ism, @username yoki ID" value="${esc(S.users.q)}" aria-label="Qidirish">
+    <div class="hint" style="margin:8px 0 2px">Ko'rsatilgan: <span id="ucount"></span></div>
+    <div id="ulist"></div><button class="btn link" id="more" data-act="more">Yana yuklash</button>`;
+  await loadUsers(true);
+}
+
+/* ------------------------------------------------------------------ Kanallar */
+async function viewChannels() {
+  const list = await api('/channels');
+  const item = c => {
+    const req = c.kind === 'request';
+    return `<div class="row stack"><div style="display:flex;gap:12px;align-items:center">
+        <div class="grow"><div class="t">${esc(c.title || c.chat_id)}</div>
+        <div class="s wrap">${c.username ? '@' + esc(c.username) : 'private'}${req ? ` · so'rovlar: jami ${c.total_requests}, kutayotgan ${c.pending}` : ''}</div></div>
+        ${req ? `<span class="hint">Avto-qabul</span><button class="switch" role="switch" aria-checked="${c.auto_approve ? 'true' : 'false'}" aria-label="Avto-qabul" data-act="auto" data-id="${c.chat_id}"></button>` : ''}</div>
+        <div class="actions">
+        ${req && c.pending ? `<button class="btn primary" data-act="approve" data-id="${c.chat_id}">Hammasini qabul qilish (${c.pending})</button>` : ''}
+        <button class="btn danger" data-act="chdel" data-id="${c.chat_id}">Olib tashlash</button></div></div>`;
+  };
+  const sub = list.filter(c => c.kind !== 'request'), req = list.filter(c => c.kind === 'request');
+  view.innerHTML = `<h1>Kanallar</h1>
+    <div class="hint">Majburiy kanalga a'zo bo'lmagan foydalanuvchi botdan foydalana olmaydi. Zayafka kanalda a'zolikka so'rov yuborish ham yetadi.</div>
+    <h2>Majburiy obuna</h2>${sub.map(item).join('') || '<div class="empty">Kanal yo‘q</div>'}
+    <h2>Zayafka kanallar</h2>${req.map(item).join('') || '<div class="empty">Kanal yo‘q</div>'}
+    <h2>Kanal qo'shish</h2>
+    <input type="text" id="chat" placeholder="@kanal yoki -100..." aria-label="Kanal manzili" autocomplete="off">
+    <div class="seg" role="radiogroup" aria-label="Turi">
+      <label><input type="radio" name="kind" value="sub" checked><span>Majburiy</span></label>
+      <label><input type="radio" name="kind" value="request"><span>Zayafka</span></label></div>
+    <div><button class="btn primary" data-act="chadd">Qo'shish</button></div>
+    <div class="hint" style="margin-top:8px">Bot kanalda admin bo'lishi va «Foydalanuvchilarni taklif qilish» huquqiga ega bo'lishi kerak.</div>`;
+}
+
+/* ------------------------------------------------------------------ Battle */
+async function viewBattles() {
+  const list = await api('/battles');
+  view.innerHTML = `<h1>Battle va konkurslar</h1>` + (list.map(b => `<div class="row">
+      <div class="grow"><div class="t">#${b.id} ${esc(b.title)}</div>
+      <div class="s wrap">${b.status === 'active' ? '<span class="tag on">faol</span>' : '<span class="tag">tugagan</span>'} ${KIND[b.kind] || b.kind} · ${esc(b.chat_title || '')}<br>${b.participants} ishtirokchi · ${b.votes} ovoz</div></div>
+      ${b.status === 'active' ? `<button class="btn danger" data-act="finish" data-id="${b.id}">Tugatish</button>` : ''}</div>`).join('')
+      || '<div class="empty">Hali battle yaratilmagan</div>');
+}
+
+/* ------------------------------------------------------------------- Boshqa */
+async function viewMore() {
+  const [admins, em] = await Promise.all([api('/admins'), api('/emojis')]);
+  S.emojis = em;
+  view.innerHTML = `<h1>Boshqa</h1>
+    <h2>Adminlar</h2>
+    ${admins.map(a => `<div class="row"><div class="grow"><div class="t">${a.id}${a.name ? ' · ' + esc(a.name) : ''}</div>
+      ${a.super ? '<div class="s">super admin</div>' : ''}</div>
+      ${a.super ? '' : `<button class="btn danger" data-act="addel" data-id="${a.id}">Olib tashlash</button>`}</div>`).join('')}
+    <div class="inline" style="margin-top:10px"><input type="text" id="newadmin" placeholder="ID yoki @username" aria-label="Yangi admin">
+      <button class="btn primary" data-act="adadd">Qo'shish</button></div>
+
+    <h2>Premium emojilar</h2>
+    <div class="row"><div class="grow">Premium emoji ishlatilsin<div class="s">O'chirilsa hamma joyda oddiy emoji chiqadi</div></div>
+      <button class="switch" role="switch" aria-checked="${em.premium_on}" aria-label="Premium emoji" data-act="emtoggle"></button></div>
+    <input type="search" id="emq" placeholder="Slot qidirish" value="${esc(S.emojiQ)}" style="margin:8px 0" aria-label="Slot qidirish">
+    <div id="emlist"></div>
+
+    <h2>Hammaga xabar</h2>
+    <textarea id="bc" placeholder="Matn (HTML: &lt;b&gt;qalin&lt;/b&gt;, &lt;a href=&quot;...&quot;&gt;havola&lt;/a&gt;)" aria-label="Xabar matni"></textarea>
+    <div style="margin-top:8px"><button class="btn primary" data-act="bcsend">Yuborish</button></div>`;
+  emojiList();
+}
+function emojiList() {
+  const q = S.emojiQ.toLowerCase();
+  const items = S.emojis.items.filter(x => !q || (x.key + ' ' + x.label).toLowerCase().includes(q));
+  $('#emlist').innerHTML = items.map(x => `<div class="row">
+      <div style="font-size:22px;width:30px;text-align:center">${esc(x.default_emoji)}</div>
+      <div class="grow"><div class="t">${esc(x.label)}</div><div class="s">${esc(x.key)}${x.premium_id ? ' · premium ✓' : ''}</div>
+        <div class="inline" style="margin-top:6px"><input type="text" inputmode="numeric" data-key="${esc(x.key)}" value="${esc(x.premium_id || '')}" placeholder="premium emoji ID" aria-label="${esc(x.label)} premium ID">
+        <button class="btn" data-act="emsave" data-key="${esc(x.key)}">Saqlash</button></div></div></div>`).join('')
+    || '<div class="empty">Topilmadi</div>';
+}
+
+/* ------------------------------------------------------------ boshqaruv */
+const views = {stats: viewStats, users: viewUsers, channels: viewChannels, battles: viewBattles, more: viewMore};
+async function go(tab) {
+  S.tab = tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
+  view.innerHTML = '<div class="empty">Yuklanmoqda…</div>';
+  try { await views[tab](); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  window.scrollTo(0, 0);
+}
+const refresh = () => views[S.tab]();
+
+document.addEventListener('click', e => {
+  const tab = e.target.closest('#tabs button'); if (tab) return go(tab.dataset.tab);
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const id = el.dataset.id, act = el.dataset.act;
+  const acts = {
+    more: () => run(async () => { S.users.page++; await loadUsers(false); }),
+    ban: () => run(async () => { await api('/users/ban', 'POST', {id: +id, banned: el.dataset.v === '1'});
+      const u = S.users.items.find(x => x.id == id); if (u) u.banned = el.dataset.v === '1'; $('#ulist').innerHTML = usersHtml(); }, 'Bajarildi'),
+    auto: () => run(async () => { await api(`/channels/${id}/auto`, 'POST', {value: el.getAttribute('aria-checked') !== 'true'}); await refresh(); }),
+    approve: async () => { if (await confirmBox('Kutayotgan hamma so\'rovlar qabul qilinsinmi?')) run(() => api(`/channels/${id}/approve`, 'POST'), 'Qabul qilish boshlandi'); },
+    chdel: async () => { if (await confirmBox('Kanal olib tashlansinmi?')) run(async () => { await api(`/channels/${id}`, 'DELETE'); await refresh(); }, 'Olib tashlandi'); },
+    chadd: () => run(async () => { await api('/channels', 'POST', {chat: $('#chat').value, kind: document.querySelector('input[name=kind]:checked').value}); await refresh(); }, 'Kanal qo\'shildi'),
+    finish: async () => { if (await confirmBox('Battle tugatilsinmi? Natija kanalga e\'lon qilinadi.')) run(async () => { await api(`/battles/${id}/finish`, 'POST'); await refresh(); }, 'Tugatildi'); },
+    adadd: () => run(async () => { await api('/admins', 'POST', {id: $('#newadmin').value}); await refresh(); }, 'Admin qo\'shildi'),
+    addel: async () => { if (await confirmBox('Admin olib tashlansinmi?')) run(async () => { await api(`/admins/${id}`, 'DELETE'); await refresh(); }, 'Olib tashlandi'); },
+    emtoggle: () => run(async () => { await api('/emojis/toggle', 'POST', {value: el.getAttribute('aria-checked') !== 'true'}); await refresh(); }),
+    emsave: () => run(async () => { const key = el.dataset.key; const v = document.querySelector(`input[data-key="${key}"]`).value.trim();
+      await api('/emojis', 'POST', {key, premium_id: v}); const it = S.emojis.items.find(x => x.key === key); if (it) it.premium_id = v || null; emojiList(); },
+      'Saqlandi'),
+    bcsend: async () => { const text = $('#bc').value.trim(); if (!text) return toast('Matn bo\'sh');
+      if (await confirmBox('Xabar hamma foydalanuvchiga yuborilsinmi?')) run(async () => { await api('/broadcast', 'POST', {text}); $('#bc').value = ''; }, 'Yuborish boshlandi'); },
+  };
+  if (acts[act]) acts[act]();
+});
+let tm;
+document.addEventListener('input', e => {
+  if (e.target.id === 'q') { clearTimeout(tm); tm = setTimeout(() => { S.users.q = e.target.value; run(() => loadUsers(true)); }, 300); }
+  if (e.target.id === 'emq') { S.emojiQ = e.target.value; emojiList(); }
+});
+go('stats');
+</script>
+</body>
+</html>

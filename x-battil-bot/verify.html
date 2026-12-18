@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Qurilmani tasdiqlash</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { color-scheme: dark; --a:#7c5cff; --b:#22d3ee; --ok:#34d399; --bad:#fb7185; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; text-align:center;
+         font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color:#eef0ff;
+         background: radial-gradient(1200px 600px at 20% -10%, #2a1d6b 0%, transparent 60%),
+                     radial-gradient(900px 500px at 100% 110%, #07445a 0%, transparent 55%), #070816; }
+  .card { width:min(360px,100%); padding:28px 22px 24px; border-radius:28px;
+          background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);
+          backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+          box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12); }
+  .ring { position:relative; width:112px; height:112px; margin:0 auto 18px; }
+  .ring i { position:absolute; inset:0; border-radius:50%; border:3px solid transparent;
+            border-top-color:var(--a); border-right-color:var(--b); animation: s 1.1s linear infinite; }
+  .ring i:nth-child(2) { inset:12px; border-top-color:var(--b); border-right-color:transparent; border-left-color:var(--a);
+                         animation-duration:1.7s; animation-direction:reverse; }
+  .ring b { position:absolute; inset:0; display:grid; place-items:center; font-size:38px; animation: pulse 1.6s ease-in-out infinite; }
+  .icon { font-size:64px; margin-bottom:14px; animation: pop .5s cubic-bezier(.34,1.56,.64,1) both; }
+  h1 { font-size:21px; margin:0 0 8px; letter-spacing:.2px; }
+  p { margin:0 0 16px; opacity:.72; font-size:14px; line-height:1.5; }
+  .steps { display:flex; flex-direction:column; gap:8px; margin:6px 0 4px; text-align:left; }
+  .st { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:14px; font-size:13.5px;
+        background:rgba(255,255,255,.05); opacity:.45; transition: all .35s; }
+  .st u { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:11px; text-decoration:none;
+          background:rgba(255,255,255,.12); flex:none; }
+  .st.on { opacity:1; background:rgba(124,92,255,.22); }
+  .st.done { opacity:1; } .st.done u { background:var(--ok); color:#04281c; }
+  button { border:0; border-radius:14px; padding:13px 26px; font-size:16px; font-weight:600; cursor:pointer; color:#fff;
+           background:linear-gradient(135deg,var(--a),var(--b)); box-shadow:0 10px 30px rgba(124,92,255,.45); }
+  button:active { transform:scale(.96); }
+  .hide { display:none !important; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { transform: scale(1.12); } }
+  @keyframes pop { from { transform: scale(.4); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration:.01ms !important; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="ring" class="ring"><i></i><i></i><b>🛡</b></div>
+  <div id="icon" class="icon hide"></div>
+  <h1 id="title">Qurilma tekshirilmoqda…</h1>
+  <p id="text">Har bir ovoz va qatnashishdan oldin qurilma tekshiriladi. Faqat xesh (shifrlangan belgi) saqlanadi, shaxsiy ma’lumotlar emas.</p>
+  <div id="steps" class="steps">
+    <div class="st"><u>1</u>Telegram imzosi</div>
+    <div class="st"><u>2</u>Qurilma belgilari</div>
+    <div class="st"><u>3</u>Tasdiqlash</div>
+  </div>
+  <button id="retry" class="hide" style="margin-top:14px">Qayta urinish</button>
+</div>
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#070816"); tg.setBackgroundColor("#070816"); } catch (e) {} }
+
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function step(i) {
+  [...document.querySelectorAll(".st")].forEach((el, k) => {
+    el.classList.toggle("done", k < i);
+    el.classList.toggle("on", k === i);
+    el.firstChild.textContent = k < i ? "✓" : String(k + 1);
+  });
+}
+function show(icon, title, text, retry) {
+  $("ring").classList.add("hide");
+  $("icon").classList.remove("hide"); $("icon").textContent = icon;
+  $("title").textContent = title; $("text").textContent = text;
+  $("steps").classList.toggle("hide", retry);
+  $("retry").classList.toggle("hide", !retry);
+}
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function getDevId() {
+  let id = "";
+  try { id = localStorage.getItem("dvid") || ""; } catch (e) {}
+  if (!id) { const m = document.cookie.match(/(?:^|; )dvid=([^;]+)/); if (m) id = m[1]; }
+  if (!id) {
+    id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+  }
+  try { localStorage.setItem("dvid", id); } catch (e) {}
+  try { document.cookie = "dvid=" + id + "; max-age=31536000; path=/; SameSite=None; Secure"; } catch (e) {}
+  return id;
+}
+
+function canvasSig() {
+  try {
+    const c = document.createElement("canvas"); c.width = 220; c.height = 40;
+    const x = c.getContext("2d");
+    x.textBaseline = "top"; x.font = "16px Arial"; x.fillStyle = "#f60"; x.fillRect(10, 5, 90, 25);
+    x.fillStyle = "#069"; x.fillText("Ovoz Battle ✓ 123", 6, 8);
+    x.strokeStyle = "rgba(120,20,200,.6)"; x.arc(150, 20, 14, 0, Math.PI * 2); x.stroke();
+    return c.toDataURL();
+  } catch (e) { return "no-canvas"; }
+}
+
+function glSig() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    return ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) + "/" + gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+               : gl.getParameter(gl.VENDOR) + "/" + gl.getParameter(gl.RENDERER);
+  } catch (e) { return "no-gl"; }
+}
+
+async function deviceFingerprint() {
+  const traits = [
+    screen.width, screen.height, screen.colorDepth, window.devicePixelRatio,
+    navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0, navigator.maxTouchPoints || 0,
+    navigator.platform, (navigator.languages || [navigator.language]).join(","),
+    Intl.DateTimeFormat().resolvedOptions().timeZone, new Date().getTimezoneOffset(),
+    glSig(), canvasSig()
+  ].join("|");
+  return sha256(traits);
+}
+
+async function run() {
+  $("ring").classList.remove("hide"); $("icon").classList.add("hide"); $("retry").classList.add("hide");
+  $("title").textContent = "Qurilma tekshirilmoqda…"; step(0);
+  try {
+    if (!tg || !tg.initData) throw new Error("Bu sahifa faqat Telegram ichida ochiladi.");
+    const n = new URLSearchParams(location.search).get("n") || "";
+    if (!n) { const x = new Error("Tasdiqlash havolasi to‘liq emas. Botga qaytib, ovoz berish tugmasini qayta bosing."); x.final = true; throw x; }
+    step(1); await sleep(350);
+    const fp = await deviceFingerprint();
+    step(2); await sleep(350);
+    const payload = { initData: tg.initData, dev_id: getDevId(), fp, n };
+    const r = await fetch("/api/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (r.status === 410) { const x = new Error("Bu tasdiqlash eskirgan yoki allaqachon ishlatilgan. Botga qaytib, ovoz berish/qatnashish tugmasini qayta bosing."); x.final = true; throw x; }
+    if (!r.ok || !j.ok) throw new Error("Tasdiqlab bo‘lmadi (" + r.status + (j.error ? ", " + j.error : "") + "). Qayta urinib ko‘ring.");
+    step(3); await sleep(300);
+    show("✅", "Qurilma tasdiqlandi", "Botga qayting — amalingiz davom ettirilmoqda.", false);
+    try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+    setTimeout(() => tg.close(), 1100);
+  } catch (e) {
+    show("⚠️", "Xatolik", String(e.message || e), !e.final);
+  }
+}
+$("retry").addEventListener("click", run);
+run();
+</script>
+</body>
+</html>
